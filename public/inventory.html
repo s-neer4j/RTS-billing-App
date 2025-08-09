@@ -1,0 +1,136 @@
+<!-- inventory.html -->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory - Tiles & Sanitary Studio</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body {
+      display: none;
+    }
+  </style>
+</head>
+
+<body class="bg-light">
+  <div class="container py-4">
+    <h2 class="mb-4 text-center">Inventory Management</h2>
+
+    <form id="inventory-form">
+      <div class="row mb-3">
+        <div class="col-md-4">
+          <input type="text" class="form-control" id="itemName" placeholder="Item Name" required />
+        </div>
+        <div class="col-md-2">
+          <input type="number" class="form-control" id="stockQty" placeholder="Stock Qty" required />
+        </div>
+        <div class="col-md-3">
+          <input type="number" class="form-control" id="originalPrice" placeholder="Original Price" required />
+        </div>
+        <div class="col-md-3">
+          <input type="number" class="form-control" id="sellingPrice" placeholder="Selling Price" required />
+        </div>
+      </div>
+      <div class="d-grid">
+        <button type="submit" class="btn btn-primary">Add to Inventory</button>
+      </div>
+    </form>
+
+    <hr class="my-4">
+    <h4 class="mb-3">Current Stock</h4>
+    <ul id="inventory-list" class="list-group"></ul>
+  </div>
+
+  <div style="position: fixed; top: 15px; right: 20px; z-index: 1000;">
+    <button id="logout-btn" class="btn btn-outline-danger btn-sm">Logout</button>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, serverTimestamp, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+
+    // Firebase config
+    const firebaseConfig = {
+      apiKey: "AIzaSyAR_d8Frhvem5z-PKrvMfDU__T4S7mxNJQ",
+      authDomain: "rts-billing-software.firebaseapp.com",
+      projectId: "rts-billing-software",
+      storageBucket: "rts-billing-software.firebasestorage.app",
+      messagingSenderId: "232534152639",
+      appId: "1:232534152639:web:3882d75486a015e815bd0a"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const inventoryForm = document.getElementById('inventory-form');
+    const inventoryList = document.getElementById('inventory-list');
+
+    // Protect route
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        window.location.href = "/login.html";
+      } else {
+        document.body.style.display = "block";
+        loadInventory(); // load only if logged in
+      }
+    });
+
+    // Load existing inventory
+    async function loadInventory() {
+      inventoryList.innerHTML = '';
+      const q = query(collection(db, "inventory"), orderBy("date", "desc"));
+      const snapshot = await getDocs(q);
+      snapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        const li = document.createElement('li');
+        li.className = 'list-group-item';
+        li.textContent = `${data.itemName} - Qty: ${data.stockQty}, Cost: ₹${data.originalPrice}, Price: ₹${data.sellingPrice}`;
+        inventoryList.appendChild(li);
+      });
+    }
+
+    // Add new inventory item
+    inventoryForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const itemName = document.getElementById('itemName').value;
+      const stockQty = parseInt(document.getElementById('stockQty').value);
+      const originalPrice = parseFloat(document.getElementById('originalPrice').value);
+      const sellingPrice = parseFloat(document.getElementById('sellingPrice').value);
+
+      await addDoc(collection(db, "inventory"), {
+        itemName,
+        stockQty,
+        originalPrice,
+        sellingPrice,
+        date: serverTimestamp()
+      });
+
+      inventoryForm.reset();
+      loadInventory();
+    });
+
+    // Optional: Logout button handler
+    window.logout = async function () {
+      await signOut(auth);
+      window.location.href = "/login.html";
+    };
+
+
+    // Logout button
+      document.getElementById("logout-btn").addEventListener("click", async () => {
+        try {
+          await signOut(auth);
+          window.location.href = "/login.html";
+        } catch (err) {
+          console.error("Logout error:", err);
+        }
+      });
+  </script>
+</body>
+</html>
